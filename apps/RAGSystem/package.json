@@ -13,22 +13,29 @@
     "typescript": "^5.8.0"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.8.0",
     "@huggingface/transformers": "^4.3.2",
+    "@langchain/anthropic": "^1.6.5",
     "@langchain/classic": "^1.0.61",
     "@langchain/community": "^1.1.29",
     "@langchain/core": "^1.4.1",
+    "@langchain/langgraph": "^1.7.5",
     "@langchain/pinecone": "^1.0.3",
     "@langchain/textsplitters": "^1.0.2",
+    "anthropic-ai": "^0.0.10",
     "cheerio": "^1.2.0",
     "chromadb": "^1.10.5",
     "csv-parse": "^7.0.3",
     "d3-dsv": "^2.0.0",
+    "dotenv": "^18.0.10",
     "exceljs": "^4.4.0",
     "file-type": "^22.3.0",
     "langchain": "^1.6.6",
     "mammoth": "^1.13.0",
     "mime": "^4.1.2",
     "pdf-parse": "^2.4.5",
-    "unpdf": "^2.2.1"
+    "prebuilt": "link:@langchain/langgraph/prebuilt",
+    "unpdf": "^2.2.1",
+    "zod": "^4.6.7"
   }
 }

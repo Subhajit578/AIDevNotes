@@ -33,7 +33,7 @@ export async function storeChunks(chunks: Document[], embeddings: number[][], co
   }
 }
 
-export async function retriever(collectionName: string, query: string, top_k? : number) {
+export async function retriever(collectionName: string, query: string, top_k? : number) : Promise<Document[]> {
   const collection = await getOrCreateCollection(collectionName);
   const results = await collection.query({
     queryEmbeddings: [await embedQuery(query)],

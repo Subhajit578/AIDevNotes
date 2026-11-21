@@ -27,3 +27,27 @@ Building EmdeggingConverter -
 
 Building Vectore Store to store the embeddings - 
 ChromaDB or Fiass-cpu 
+
+
+
+
+AgenticRAG    --  --- -- -- -- -
+
+
+Autonomous Agent + RAG 
+This Autonomous agent is responsible for Intelligent, Dynamic Decisions about retrieval & generation. 
+An Autonomous agent knows when to retrieve info, what to retrive, where to retrive and how many times to retrive
+
+
+How a AgenticRAG works - ---- 
+
+
+User prompts  ---> Autonoums Agent decides if it can answer ----If it can----> then it answers the question
+                                    |
+                                    |
+                                    |
+                                     -------If it cant------> Then it goes for retrieval and finds a context send it to LLM and gets a answer back just like a traditional RAG. 
+
+
+
+

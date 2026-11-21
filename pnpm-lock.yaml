@@ -20,24 +20,36 @@ importers:
 
   apps/RAGSystem:
     dependencies:
+      '@anthropic-ai/sdk':
+        specifier: ^1.8.0
+        version: 1.8.0(zod@4.6.7)
       '@huggingface/transformers':
         specifier: ^4.3.2
         version: 4.3.2(@types/node@22.20.5)
+      '@langchain/anthropic':
+        specifier: ^1.6.5
+        version: 1.6.5(@langchain/core@1.4.1(@opentelemetry/api@1.10.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(ws@8.23.0))
       '@langchain/classic':
         specifier: ^1.0.61
         version: 1.0.61(@langchain/core@1.4.1(@opentelemetry/api@1.10.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(ws@8.23.0))(@opentelemetry/api@1.10.0)(cheerio@1.2.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(undici@7.30.2)(ws@8.23.0)
       '@langchain/community':
         specifier: ^1.1.29
-        version: 1.1.29(@browserbasehq/sdk@2.28.0)(@browserbasehq/stagehand@1.14.0(@playwright/test@1.65.1)(deepmerge@4.3.1)(dotenv@16.6.1)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(zod@4.6.7))(@huggingface/transformers@4.3.2(@types/node@22.20.5))(@ibm-cloud/watsonx-ai@1.7.17(supports-color@7.2.0))(@langchain/core@1.4.1(@opentelemetry/api@1.10.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(ws@8.23.0))(@opentelemetry/api@1.10.0)(@pinecone-database/pinecone@5.1.2)(cheerio@1.2.0)(chromadb@1.10.5(openai@4.104.0(ws@8.23.0)(zod@4.6.7)))(d3-dsv@2.0.0)(ibm-cloud-sdk-core@5.9.4(supports-color@7.2.0))(jsonwebtoken@9.0.3)(mammoth@1.13.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(pdf-parse@2.4.5)(playwright@1.65.1)(undici@7.30.2)(ws@8.23.0)
+        version: 1.1.29(@browserbasehq/sdk@2.28.0)(@browserbasehq/stagehand@1.14.0(@playwright/test@1.65.1)(deepmerge@4.3.1)(dotenv@18.0.10)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(zod@4.6.7))(@huggingface/transformers@4.3.2(@types/node@22.20.5))(@ibm-cloud/watsonx-ai@1.7.17(supports-color@7.2.0))(@langchain/core@1.4.1(@opentelemetry/api@1.10.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(ws@8.23.0))(@opentelemetry/api@1.10.0)(@pinecone-database/pinecone@5.1.2)(cheerio@1.2.0)(chromadb@1.10.5(openai@4.104.0(ws@8.23.0)(zod@4.6.7)))(d3-dsv@2.0.0)(ibm-cloud-sdk-core@5.9.4(supports-color@7.2.0))(jsonwebtoken@9.0.3)(mammoth@1.13.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(pdf-parse@2.4.5)(playwright@1.65.1)(undici@7.30.2)(ws@8.23.0)
       '@langchain/core':
         specifier: ^1.4.1
         version: 1.4.1(@opentelemetry/api@1.10.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(ws@8.23.0)
+      '@langchain/langgraph':
+        specifier: ^1.7.5
+        version: 1.7.5(@langchain/core@1.4.1(@opentelemetry/api@1.10.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(ws@8.23.0))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(zod@4.6.7)
       '@langchain/pinecone':
         specifier: ^1.0.3
         version: 1.0.3(@langchain/core@1.4.1(@opentelemetry/api@1.10.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(ws@8.23.0))(@pinecone-database/pinecone@5.1.2)
       '@langchain/textsplitters':
         specifier: ^1.0.2
         version: 1.0.2(@langchain/core@1.4.1(@opentelemetry/api@1.10.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(ws@8.23.0))
+      anthropic-ai:
+        specifier: ^0.0.10
+        version: 0.0.10
       cheerio:
         specifier: ^1.2.0
         version: 1.2.0
@@ -50,6 +62,9 @@ importers:
       d3-dsv:
         specifier: ^2.0.0
         version: 2.0.0
+      dotenv:
+        specifier: ^18.0.10
+        version: 18.0.10
       exceljs:
         specifier: ^4.4.0
         version: 4.4.0
@@ -68,9 +83,15 @@ importers:
       pdf-parse:
         specifier: ^2.4.5
         version: 2.4.5
+      prebuilt:
+        specifier: link:@langchain/langgraph/prebuilt
+        version: link:@langchain/langgraph/prebuilt
       unpdf:
         specifier: ^2.2.1
         version: 2.2.1(@napi-rs/canvas@0.1.80)(pdfjs-dist@5.4.296)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: ^22.0.0
@@ -824,6 +845,12 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@langchain/anthropic@1.6.5':
+    resolution: {integrity: sha512-qB9bMeyRm46TI5ozkS66tPSnLu4Eayv+2R0aB7Uz79jwXZSEFRQ1i0uyov7xtPJW1R3EjbhpT2UuHy4x38pbAA==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@langchain/core': ^1.4.1
 
   '@langchain/classic@1.0.61':
     resolution: {integrity: sha512-4APht0V2p5Y5eGEaTZdrF/bRaitBzwKSni+aYsn+k/y/Gc7iLSNzpaFq25/V9jhJeJbFeR4V/T8UrUyPJYHbDg==}
@@ -1632,6 +1659,9 @@ packages:
   ansi-styles@4.3.0:
     resolution: {integrity: sha512-zbB9rCJAT1rbjiVDb2hqKFHNYLxgtk8NURxZ3IZwD3F6NtxbXZQCnnSi1Lkx+IDohdPlFp222wVALIheZJQSEg==}
     engines: {node: '>=8'}
+
+  anthropic-ai@0.0.10:
+    resolution: {integrity: sha512-Mjy9gvQRb+cvU9g/APr2OeZQqEoLrd4auN5ymmuGxRxoesj2DNJ+zP2Hw94DXjMTovpgY9H7tsYenoFYbxXSVg==}
 
   archiver-utils@2.1.0:
     resolution: {integrity: sha512-bEL/yUb/fNNiNTuUz979Z0Yg5L+LzLxGJz8x79lYmR54fmTIb6ob/hNQgkQnIUDWIFjZVQwl9Xs356I6BAMHfw==}
@@ -3373,9 +3403,6 @@ packages:
   zod@3.25.76:
     resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
 
-  zod@4.4.3:
-    resolution: {integrity: sha512-ytENFjIJFl2UwYglde2jchW2Hwm4GJFLDiSXWdTrJQBIN9Fcyp7n4DhxJEiWNAJMV1/BqWfW/kkg71UDcHJyTQ==}
-
   zod@4.6.7:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
@@ -3686,13 +3713,13 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@browserbasehq/stagehand@1.14.0(@playwright/test@1.65.1)(deepmerge@4.3.1)(dotenv@16.6.1)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(zod@4.6.7)':
+  '@browserbasehq/stagehand@1.14.0(@playwright/test@1.65.1)(deepmerge@4.3.1)(dotenv@18.0.10)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(zod@4.6.7)':
     dependencies:
       '@anthropic-ai/sdk': 0.27.3
       '@browserbasehq/sdk': 2.28.0
       '@playwright/test': 1.65.1
       deepmerge: 4.3.1
-      dotenv: 16.6.1
+      dotenv: 18.0.10
       openai: 4.104.0(ws@8.23.0)(zod@4.6.7)
       ws: 8.23.0
       zod: 4.6.7
@@ -3997,6 +4024,12 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
 
+  '@langchain/anthropic@1.6.5(@langchain/core@1.4.1(@opentelemetry/api@1.10.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(ws@8.23.0))':
+    dependencies:
+      '@anthropic-ai/sdk': 1.8.0(zod@4.6.7)
+      '@langchain/core': 1.4.1(@opentelemetry/api@1.10.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(ws@8.23.0)
+      zod: 4.6.7
+
   '@langchain/classic@1.0.61(@langchain/core@1.4.1(@opentelemetry/api@1.10.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(ws@8.23.0))(@opentelemetry/api@1.10.0)(cheerio@1.2.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(undici@7.30.2)(ws@8.23.0)':
     dependencies:
       '@langchain/core': 1.4.1(@opentelemetry/api@1.10.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(ws@8.23.0)
@@ -4023,9 +4056,9 @@ snapshots:
       - undici
       - ws
 
-  '@langchain/community@1.1.29(@browserbasehq/sdk@2.28.0)(@browserbasehq/stagehand@1.14.0(@playwright/test@1.65.1)(deepmerge@4.3.1)(dotenv@16.6.1)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(zod@4.6.7))(@huggingface/transformers@4.3.2(@types/node@22.20.5))(@ibm-cloud/watsonx-ai@1.7.17(supports-color@7.2.0))(@langchain/core@1.4.1(@opentelemetry/api@1.10.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(ws@8.23.0))(@opentelemetry/api@1.10.0)(@pinecone-database/pinecone@5.1.2)(cheerio@1.2.0)(chromadb@1.10.5(openai@4.104.0(ws@8.23.0)(zod@4.6.7)))(d3-dsv@2.0.0)(ibm-cloud-sdk-core@5.9.4(supports-color@7.2.0))(jsonwebtoken@9.0.3)(mammoth@1.13.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(pdf-parse@2.4.5)(playwright@1.65.1)(undici@7.30.2)(ws@8.23.0)':
+  '@langchain/community@1.1.29(@browserbasehq/sdk@2.28.0)(@browserbasehq/stagehand@1.14.0(@playwright/test@1.65.1)(deepmerge@4.3.1)(dotenv@18.0.10)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(zod@4.6.7))(@huggingface/transformers@4.3.2(@types/node@22.20.5))(@ibm-cloud/watsonx-ai@1.7.17(supports-color@7.2.0))(@langchain/core@1.4.1(@opentelemetry/api@1.10.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(ws@8.23.0))(@opentelemetry/api@1.10.0)(@pinecone-database/pinecone@5.1.2)(cheerio@1.2.0)(chromadb@1.10.5(openai@4.104.0(ws@8.23.0)(zod@4.6.7)))(d3-dsv@2.0.0)(ibm-cloud-sdk-core@5.9.4(supports-color@7.2.0))(jsonwebtoken@9.0.3)(mammoth@1.13.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(pdf-parse@2.4.5)(playwright@1.65.1)(undici@7.30.2)(ws@8.23.0)':
     dependencies:
-      '@browserbasehq/stagehand': 1.14.0(@playwright/test@1.65.1)(deepmerge@4.3.1)(dotenv@16.6.1)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(zod@4.6.7)
+      '@browserbasehq/stagehand': 1.14.0(@playwright/test@1.65.1)(deepmerge@4.3.1)(dotenv@18.0.10)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(zod@4.6.7)
       '@ibm-cloud/watsonx-ai': 1.7.17(supports-color@7.2.0)
       '@langchain/classic': 1.0.61(@langchain/core@1.4.1(@opentelemetry/api@1.10.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(ws@8.23.0))(@opentelemetry/api@1.10.0)(cheerio@1.2.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(undici@7.30.2)(ws@8.23.0)
       '@langchain/core': 1.4.1(@opentelemetry/api@1.10.0)(openai@4.104.0(ws@8.23.0)(zod@4.6.7))(ws@8.23.0)
@@ -4397,6 +4430,8 @@ snapshots:
   ansi-styles@4.3.0:
     dependencies:
       color-convert: 2.0.1
+
+  anthropic-ai@0.0.10: {}
 
   archiver-utils@2.1.0:
     dependencies:
@@ -4916,8 +4951,8 @@ snapshots:
       '@babel/parser': 7.29.8
       eslint: 10.9.1(supports-color@7.2.0)
       hermes-parser: 0.25.1
-      zod: 4.4.3
-      zod-validation-error: 4.0.2(zod@4.4.3)
+      zod: 4.6.7
+      zod-validation-error: 4.0.2(zod@4.6.7)
     transitivePeerDependencies:
       - supports-color
 
@@ -6402,13 +6437,11 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  zod-validation-error@4.0.2(zod@4.4.3):
+  zod-validation-error@4.0.2(zod@4.6.7):
     dependencies:
-      zod: 4.4.3
+      zod: 4.6.7
 
   zod@3.25.76:
     optional: true
-
-  zod@4.4.3: {}
 
   zod@4.6.7: {}
