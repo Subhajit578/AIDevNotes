@@ -1,3 +1,20 @@
 import 'dotenv/config';
-
-// Entry point — will be built out step by step
+import { chunkDocs, convertDocs, embedChunks, getFiles, RepoFile, storeChunks } from './fileUtils.js';
+import { Document } from '@langchain/core/documents';
+import path from 'path';
+async function DataIngestion() {
+const DIR = "/Users/subhajit/Projects/ChalkLine"
+const collection = await getOrCreateCollection(collectionName)
+const count = await collection.count()
+if (count > 0) {
+  console.log(`[INFO] "${collectionName}" already indexed (${count} chunks), skipping.`)
+  return
+}
+const collectionName = path.basename(DIR)
+const results:RepoFile[] = getFiles(DIR)
+const docs = convertDocs(results);
+const chunks: Document[] = await chunkDocs(docs,'js')
+const embeddings: number[][] = await embedChunks(chunks, 500)
+await storeChunks(chunks, embeddings, collectionName)
+}
+DataIngestion()
