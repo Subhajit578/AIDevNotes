@@ -51,6 +51,7 @@ export async function embedChunks(chunks: Document[], batchSize: number) : Promi
   const embeddings: number[][] = [];
   for (let i = 0; i < texts.length; i += batchSize) {
     const batch = texts.slice(i, i + batchSize);
+    console.log(`[INFO] Embedding batch ${i / batchSize + 1}, chunks ${i}-${i + batch.length}...`);
     const output = await embedder(batch, {pooling: "mean", normalize: true})
     embeddings.push(...(output.tolist() as number[][]));
     console.log(`[INFO] Embedded ${embeddings.length}/${texts.length}`);
@@ -71,16 +72,20 @@ export async function getOrCreateCollection(name: string): Promise<Collection> {
 export async function storeChunks(chunks: Document[], embeddings: number[][], collectionName : string) {
   try {
     const collection = await getOrCreateCollection(collectionName)
-    await collection.upsert({
-      ids: chunks.map((_, i) => `chunk-${i}`),
-      embeddings,
-      documents : chunks.map((c) => c.pageContent),
-      metadatas : chunks.map((c) =>  ({
-        source: String(c.metadata.source ?? ""),
-        extenson: String(c.metadata.extension ?? ""),
-      }))
-    })
-    console.log(`[INFO] Stored ${chunks.length} chunks in "${collectionName}"`);
+
+    const batchSize = 500;
+    for (let i = 0; i < chunks.length; i += batchSize) {
+      await collection.upsert({
+        ids: chunks.slice(i, i + batchSize).map((_, j) => `chunk-${i + j}`),
+        embeddings: embeddings.slice(i, i + batchSize),
+        documents: chunks.slice(i, i + batchSize).map(c => c.pageContent),
+        metadatas: chunks.slice(i, i + batchSize).map(c => ({
+          source: String(c.metadata.source ?? ""),
+          extension: String(c.metadata.extension ?? ""),
+        }))
+      });
+      console.log(`[INFO] Stored ${Math.min(i + batchSize, chunks.length)}/${chunks.length} chunks in "${collectionName}"`);
+    }
   } catch(err) {
     console.log("Error Storing Data in DB", err)
   }
