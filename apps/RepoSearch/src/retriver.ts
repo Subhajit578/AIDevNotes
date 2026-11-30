@@ -8,6 +8,18 @@ export const QueryAnalysis = z.object({
     searchTerms: z.array(z.string()), 
     queryVariants: z.array(z.string()).length(3)
 })
+const EvalResult = z.object({
+    scores:z.array(z.number()), 
+    approved:z.boolean()
+})
+const SynthesisResult = z.object({
+    files: z.array(z.object({
+      path: z.string(),
+      reason: z.string()
+    })),
+    answer: z.string()
+  })
+type SynthesisResult = z.infer<typeof SynthesisResult> 
 export type QueryAnalysis = z.infer<typeof QueryAnalysis> 
 const client = new ChatAnthropic({ model: "claude-sonnet-5-5", temperature: 0, clientOptions: {
     defaultHeaders: { "anthropic-beta": "prompt-caching-2024-07-31" }
@@ -37,7 +49,7 @@ export async function analyzeQuery(query: string) : Promise<QueryAnalysis> {
 }
 
 
-//To understand
+//Part of BM25 implementation 
 export function buildKeywordIndex(chunks: Document[], indexPath: string) {
   const index = new MiniSearch({
     fields: ['content'],           // fields to search
@@ -53,7 +65,7 @@ export function buildKeywordIndex(chunks: Document[], indexPath: string) {
 }
 
 
-//To Understand
+// Part of BM25 implementation 
 export function keywordSearch(queries: QueryAnalysis, indexPath: string, topK: number = 5): Document[] {
     const index = MiniSearch.loadJSON(fs.readFileSync(indexPath, 'utf-8'), {
       fields: ['content'],
@@ -68,4 +80,56 @@ export function keywordSearch(queries: QueryAnalysis, indexPath: string, topK: n
       })))
     }
     return allDocs
+  }
+
+//RRF Implementation - 
+export function rrf(vectorDocs: Document[], keywordDocs: Document[], k=60) : Document[] {
+    const scores = new Map<string, number>()
+    const docMap = new Map<string, Document>()
+    vectorDocs.forEach((doc, i) => {
+        scores.set(doc.pageContent, (scores.get(doc.pageContent) ?? 0) + 1/(i+k))
+        docMap.set(doc.pageContent,doc)
+    })
+    keywordDocs.forEach((doc, i) => {
+        scores.set(doc.pageContent, (scores.get(doc.pageContent) ?? 0) + 1/(i+k))
+        docMap.set(doc.pageContent,doc)
+    })
+    return [...scores.entries()].sort((a,b) => b[1] - a[1]).map(([key]) => docMap.get(key)!)
+}
+
+export async function evaluate1(query: string, docs: Document[], retryCount: number, threshold =7 , maxRetries =3) : Promise<{approved: boolean; topDocs: Document[]}> {
+    if (retryCount >= maxRetries) return { approved: true, topDocs: docs.slice(0, 5) }
+  const context = docs.slice(0, 5).map((d, i) => `[${i}] ${d.pageContent.slice(0, 200)}`).join('\n')
+  const response = await client.withStructuredOutput(EvalResult).invoke([
+    {
+      role: "system",
+      content: [{ type: "text", text: "Score each chunk 0-10 for relevance to the query. Set approved to true if average score >= threshold.", cache_control: { type: "ephemeral" } }] as any
+    },
+    { role: "user", content: `Query: ${query}\n\nChunks:\n${context}\n\nThreshold: ${threshold}` }
+  ])
+
+  const avg = response.scores.reduce((a, b) => a + b, 0) / response.scores.length
+  return { approved: avg >= threshold, topDocs: docs.slice(0, 5) }
+}
+
+
+export function evaluate2(docs: Document[], threshold = 0.015): { approved: boolean; topDocs: Document[] } {
+    const topDocs = docs.slice(0, 5)
+    const topScore = parseFloat(String(topDocs[0]?.metadata?.score ?? 0))
+    return { approved: topScore >= threshold, topDocs }
+  }
+
+  export async function synthesize(docs: Document[], query:string) :  Promise<SynthesisResult>{
+    const context = docs.reduce((acc, doc) => {
+        const file = doc.metadata.source
+        acc[file] = (acc[file] ?? "") + "\n" + doc.pageContent
+        return acc
+    }, {} as Record<string, string>)
+    const contextString = Object.entries(context)
+  .map(([file, content]) => `File: ${file}\n${content}`)
+  .join("\n\n---\n\n") 
+  const response = await client.withStructuredOutput(SynthesisResult).invoke(
+    `Answer using only this context. If it doesn't contain the answer, say so.\nContext: ${contextString}\nQuestion: ${query}`
+  );
+  return response
   }
