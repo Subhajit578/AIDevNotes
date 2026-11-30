@@ -7,22 +7,27 @@ import { Document } from "@langchain/core/documents";
 import { QueryAnalysis } from './retriver.js';
 
 export type RepoFile = { path: string; extension: string };
+export type RepoConfig = { includeExts: string[]; includeNames: string[] };
+
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'build', '.next']);
-const SKIP_EXTS = new Set(['.png', '.jpg', '.svg', '.ico', '.lock', '.woff', '.ttf']);
+const FALLBACK_SKIP_EXTS = new Set(['.png', '.jpg', '.jpeg', '.svg', '.ico', '.woff', '.ttf', '.eot', '.gif', '.webp', '.lock', '.bin', '.exe', '.zip', '.tar', '.gz']);
 const MODEL_NAME = "Xenova/all-MiniLM-L6-v2"
 const embedder = (await pipeline("feature-extraction", MODEL_NAME)) as FeatureExtractionPipeline;
 const CHROMA_URL = process.env["CHROMA_URL"] ?? "http://localhost:8000";
 let _client: ChromaClient | null = null;
 
 
-export function getFiles(dir: string): RepoFile[] {
+export function getFiles(dir: string, config?: RepoConfig): RepoFile[] {
+  const includeExts = config ? new Set(config.includeExts) : null;
+  const includeNames = config ? new Set(config.includeNames) : null;
   return fs.readdirSync(dir, { recursive: true, encoding: 'utf-8' })
-    .filter(rel => {
-      const parts = rel.split(path.sep);
-      return !parts.some(p => SKIP_DIRS.has(p));
-    })
+    .filter(rel => !rel.split(path.sep).some(p => SKIP_DIRS.has(p)))
     .map(rel => ({ path: path.join(dir, rel), extension: path.extname(rel) }))
-    .filter(f => !SKIP_EXTS.has(f.extension) && fs.statSync(f.path).isFile());
+    .filter(f => {
+      if (!fs.statSync(f.path).isFile()) return false;
+      if (!includeExts) return !FALLBACK_SKIP_EXTS.has(f.extension);
+      return includeExts.has(f.extension) || includeNames!.has(path.basename(f.path));
+    });
 }
 
 export function convertDocs(files : RepoFile[]) : Document[] {

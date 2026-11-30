@@ -1,8 +1,9 @@
 import { ChatAnthropic } from "@langchain/anthropic";
 import { Document } from "@langchain/core/documents";
 import fs from 'fs'
-import {z} from 'zod'; 
+import {z} from 'zod';
 import MiniSearch from 'minisearch';
+import type { RepoConfig } from './fileUtils.js';
 export const QueryAnalysis = z.object({
     type: z.enum(["feature_explanation", "bug_localization"]), 
     searchTerms: z.array(z.string()), 
@@ -25,6 +26,27 @@ const client = new ChatAnthropic({ model: "claude-sonnet-5-5", temperature: 0, c
     defaultHeaders: { "anthropic-beta": "prompt-caching-2024-07-31" }
   } });
 
+
+const WhitelistSchema = z.object({
+  includeExts: z.array(z.string()),
+  includeNames: z.array(z.string()),
+})
+
+export async function generateWhitelist(filePaths: string[]): Promise<RepoConfig> {
+  const listing = filePaths.join('\n')
+  const response = await client.withStructuredOutput(WhitelistSchema).invoke([
+    {
+      role: 'system',
+      content: [{
+        type: 'text',
+        text: 'Given a list of file paths from a repository, return the file extensions and extensionless filenames worth indexing for code search. Include files with logic, config, or docs. Exclude build artifacts, generated files, and binary assets.',
+        cache_control: { type: 'ephemeral' }
+      }] as any
+    },
+    { role: 'user', content: listing }
+  ])
+  return response
+}
 
 export async function analyzeQuery(query: string) : Promise<QueryAnalysis> {
     const response = await client.withStructuredOutput(QueryAnalysis).invoke([
