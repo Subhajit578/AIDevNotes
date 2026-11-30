@@ -4,6 +4,7 @@ import { ChromaClient, type Collection } from "chromadb";
 import {pipeline, type FeatureExtractionPipeline} from '@huggingface/transformers'
 import { RecursiveCharacterTextSplitter,} from "@langchain/textsplitters";
 import { Document } from "@langchain/core/documents";
+import { QueryAnalysis } from './retriver.js';
 
 export type RepoFile = { path: string; extension: string };
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'build', '.next']);
@@ -89,4 +90,33 @@ export async function storeChunks(chunks: Document[], embeddings: number[][], co
   } catch(err) {
     console.log("Error Storing Data in DB", err)
   }
+}
+
+
+export async function embedQuery(query: string): Promise<number[]> {
+  const output = await embedder([query], {pooling: "mean", normalize: true})
+  return (output.tolist() as number[][])[0];
+}
+
+
+
+export async function vectorSearch(queries: QueryAnalysis, collectionName: string, topK: number = 5): Promise<Document[]> {
+  const collection = await getOrCreateCollection(collectionName);
+  const allDocs: Document[] = [];
+
+  for (const query of queries.queryVariants) {
+    const result = await collection.query({
+      queryEmbeddings: [await embedQuery(query)],
+      nResults: topK
+    });
+    const docs = result.documents[0].map((text, i) =>
+      new Document({
+        pageContent: text ?? "",
+        metadata: { ...result.metadatas[0][i], distance: result.distances?.[0][i] },
+      })
+    );
+    allDocs.push(...docs);
+  }
+
+  return allDocs;
 }
