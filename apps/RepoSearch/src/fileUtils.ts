@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { ChromaClient, type Collection } from "chromadb";
-import {pipeline, type FeatureExtractionPipeline} from '@huggingface/transformers'
+import { OpenAIEmbeddings } from "@langchain/openai";
 import { RecursiveCharacterTextSplitter,} from "@langchain/textsplitters";
 import { Document } from "@langchain/core/documents";
 import { QueryAnalysis } from './retriver.js';
@@ -11,9 +11,11 @@ export type RepoConfig = { includeExts: string[]; includeNames: string[] };
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'build', '.next']);
 const FALLBACK_SKIP_EXTS = new Set(['.png', '.jpg', '.jpeg', '.svg', '.ico', '.woff', '.ttf', '.eot', '.gif', '.webp', '.lock', '.bin', '.exe', '.zip', '.tar', '.gz']);
-const MODEL_NAME = "Xenova/all-MiniLM-L6-v2"
-const embedder = (await pipeline("feature-extraction", MODEL_NAME)) as FeatureExtractionPipeline;
 const CHROMA_URL = process.env["CHROMA_URL"] ?? "http://localhost:8000";
+const embedder = new OpenAIEmbeddings({
+  model: "text-embedding-3-small",
+  apiKey: process.env["OPENAI_API_KEY"],
+});
 let _client: ChromaClient | null = null;
 
 
@@ -58,8 +60,8 @@ export async function embedChunks(chunks: Document[], batchSize: number) : Promi
   for (let i = 0; i < texts.length; i += batchSize) {
     const batch = texts.slice(i, i + batchSize);
     console.log(`[INFO] Embedding batch ${i / batchSize + 1}, chunks ${i}-${i + batch.length}...`);
-    const output = await embedder(batch, {pooling: "mean", normalize: true})
-    embeddings.push(...(output.tolist() as number[][]));
+    const output = await embedder.embedDocuments(batch);
+    embeddings.push(...output);
     console.log(`[INFO] Embedded ${embeddings.length}/${texts.length}`);
   }
   return embeddings;
@@ -99,8 +101,7 @@ export async function storeChunks(chunks: Document[], embeddings: number[][], co
 
 
 export async function embedQuery(query: string): Promise<number[]> {
-  const output = await embedder([query], {pooling: "mean", normalize: true})
-  return (output.tolist() as number[][])[0];
+  return embedder.embedQuery(query);
 }
 
 
