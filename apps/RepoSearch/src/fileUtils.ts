@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { execSync } from 'child_process';
 import { ChromaClient, type Collection } from "chromadb";
 import { OpenAIEmbeddings } from "@langchain/openai";
 import { RecursiveCharacterTextSplitter,} from "@langchain/textsplitters";
@@ -167,4 +168,75 @@ export async function vectorSearch(queries: QueryAnalysis, collectionName: strin
   }
 
   return allDocs;
+}
+
+// ── Incremental indexing helpers ──────────────────────────────────────────────
+
+export type RepoMeta = { lastCommit: string }
+
+export function readMeta(collectionName: string): RepoMeta | null {
+  const p = `./${collectionName}-meta.json`
+  if (!fs.existsSync(p)) return null
+  try { return JSON.parse(fs.readFileSync(p, 'utf-8')) } catch { return null }
+}
+
+export function writeMeta(collectionName: string, meta: RepoMeta) {
+  fs.writeFileSync(`./${collectionName}-meta.json`, JSON.stringify(meta, null, 2))
+}
+
+export function getCurrentCommit(dir: string): string | null {
+  try {
+    return execSync(`git -C "${dir}" rev-parse HEAD`, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
+  } catch { return null }
+}
+
+/** Returns files to remove/re-index since fromCommit, or null if fromCommit is gone (force-push/rebase). */
+export function getChangedFiles(dir: string, fromCommit: string): { toRemove: string[], toIndex: string[] } | null {
+  try {
+    const out = execSync(
+      `git -C "${dir}" diff --name-status "${fromCommit}"..HEAD`,
+      { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] }
+    ).trim()
+    if (!out) return { toRemove: [], toIndex: [] }
+    const toRemove: string[] = []
+    const toIndex: string[] = []
+    for (const line of out.split('\n')) {
+      if (!line.trim()) continue
+      const parts = line.split('\t')
+      const status = parts[0][0]
+      if (status === 'D') {
+        toRemove.push(path.join(dir, parts[1]))
+      } else if (status === 'R' || status === 'C') {
+        toRemove.push(path.join(dir, parts[1]))
+        toIndex.push(path.join(dir, parts[2]))
+      } else {
+        toIndex.push(path.join(dir, parts[1]))
+      }
+    }
+    return { toRemove, toIndex }
+  } catch { return null }
+}
+
+export async function deleteChunksForFiles(filePaths: string[], collection: Collection) {
+  for (const filePath of filePaths) {
+    const result = await collection.get({ where: { source: { $eq: filePath } } as any })
+    if (result.ids.length > 0) {
+      await collection.delete({ ids: result.ids })
+      console.log(`[INFO] Deleted ${result.ids.length} chunks for ${path.basename(filePath)}`)
+    }
+  }
+}
+
+/** Fetch all chunks currently stored in ChromaDB. */
+export async function fetchAllChunksFromDB(collection: Collection): Promise<Document[]> {
+  const count = await collection.count()
+  const allChunks: Document[] = []
+  const batchSize = 500
+  for (let offset = 0; offset < count; offset += batchSize) {
+    const result = await collection.get({ limit: batchSize, offset })
+    result.documents.forEach((text, i) => {
+      allChunks.push(new Document({ pageContent: text ?? '', metadata: result.metadatas[i] ?? {} }))
+    })
+  }
+  return allChunks
 }

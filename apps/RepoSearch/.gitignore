@@ -6,3 +6,4 @@ dist/
 # Generated index and config files
 *-index.json
 *.config.json
+*-meta.json
