@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RepoSearch</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+      padding: 40px 20px;
+    }
+
+    .container { max-width: 860px; margin: 0 auto; }
+
+    h1 {
+      font-size: 1.6rem;
+      font-weight: 600;
+      margin-bottom: 32px;
+      color: #f8fafc;
+      letter-spacing: -0.5px;
+    }
+    h1 span { color: #7c6af7; }
+
+    .form-card {
+      background: #1a1d27;
+      border: 1px solid #2d3148;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 28px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+    }
+
+    input, textarea {
+      width: 100%;
+      background: #0f1117;
+      border: 1px solid #2d3148;
+      border-radius: 8px;
+      color: #e2e8f0;
+      font-size: 0.95rem;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.15s;
+      font-family: inherit;
+    }
+    input:focus, textarea:focus { border-color: #7c6af7; }
+
+    textarea { resize: vertical; min-height: 72px; line-height: 1.5; }
+
+    .field { margin-bottom: 16px; }
+    .field:last-child { margin-bottom: 0; }
+
+    button {
+      margin-top: 20px;
+      width: 100%;
+      padding: 12px;
+      background: #7c6af7;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button:hover { background: #6b58e8; }
+    button:disabled { background: #3d3a5c; cursor: not-allowed; color: #94a3b8; }
+
+    /* Status */
+    #status {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      color: #94a3b8;
+      font-size: 0.88rem;
+      margin-bottom: 20px;
+    }
+    #status.visible { display: flex; }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid #2d3148;
+      border-top-color: #7c6af7;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Results */
+    #results { display: none; }
+    #results.visible { display: block; }
+
+    .section-title {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #64748b;
+      margin-bottom: 10px;
+    }
+
+    .files-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    .file-card {
+      background: #1a1d27;
+      border: 1px solid #2d3148;
+      border-radius: 8px;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .file-path {
+      font-family: "SF Mono", "Fira Code", monospace;
+      font-size: 0.8rem;
+      color: #7c6af7;
+      word-break: break-all;
+    }
+
+    .file-reason {
+      font-size: 0.875rem;
+      color: #94a3b8;
+      line-height: 1.5;
+    }
+
+    .answer-card {
+      background: #1a1d27;
+      border: 1px solid #2d3148;
+      border-radius: 12px;
+      padding: 20px 24px;
+    }
+
+    .answer-text {
+      font-size: 0.95rem;
+      line-height: 1.75;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+    }
+
+    /* Markdown-lite: bold */
+    .answer-text strong { color: #f1f5f9; }
+
+    .error-card {
+      background: #2a1a1a;
+      border: 1px solid #5c2626;
+      border-radius: 8px;
+      padding: 14px 18px;
+      color: #f87171;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Repo<span>Search</span></h1>
+
+    <div class="form-card">
+      <div class="field">
+        <label>Repo Directory</label>
+        <input id="dir" type="text" placeholder="/Users/you/Projects/MyRepo" value="/Users/subhajit/Projects/ChalkLine" />
+      </div>
+      <div class="field">
+        <label>Query</label>
+        <textarea id="query" placeholder="how does authentication work?"></textarea>
+      </div>
+      <button id="searchBtn" onclick="search()">Search</button>
+    </div>
+
+    <div id="status">
+      <div class="spinner"></div>
+      <span id="statusText">Searching...</span>
+    </div>
+
+    <div id="results"></div>
+  </div>
+
+  <script>
+    async function search() {
+      const dir = document.getElementById('dir').value.trim();
+      const query = document.getElementById('query').value.trim();
+      if (!dir || !query) return;
+
+      const btn = document.getElementById('searchBtn');
+      const status = document.getElementById('status');
+      const statusText = document.getElementById('statusText');
+      const results = document.getElementById('results');
+
+      btn.disabled = true;
+      status.className = 'visible';
+      statusText.textContent = 'Checking index...';
+      results.className = '';
+      results.innerHTML = '';
+
+      try {
+        statusText.textContent = 'Running search...';
+        results.className = 'visible';
+        results.innerHTML = `
+          <div class="answer-card" style="display:flex;align-items:center;gap:12px;color:#64748b">
+            <div class="spinner"></div>
+            <span>Searching through the codebase...</span>
+          </div>`;
+        const res = await fetch('http://localhost:3456/search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dir, query })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          results.className = 'visible';
+          results.innerHTML = `<div class="error-card">Error: ${data.error}</div>`;
+          return;
+        }
+
+        renderResults(data, results);
+      } catch (err) {
+        results.className = 'visible';
+        results.innerHTML = `<div class="error-card">Could not reach server. Is it running?</div>`;
+      } finally {
+        btn.disabled = false;
+        status.className = '';
+      }
+    }
+
+    function renderResults(data, container) {
+      let html = '';
+
+      if (data.files && data.files.length > 0) {
+        html += `<div class="section-title">Relevant Files (${data.files.length})</div>`;
+        html += `<div class="files-grid">`;
+        for (const f of data.files) {
+          html += `
+            <div class="file-card">
+              <div class="file-path">${escHtml(f.path)}</div>
+              <div class="file-reason">${escHtml(f.reason)}</div>
+            </div>`;
+        }
+        html += `</div>`;
+      }
+
+      if (data.answer) {
+        html += `<div class="section-title">Answer</div>`;
+        html += `<div class="answer-card"><div class="answer-text">${renderMarkdown(data.answer)}</div></div>`;
+      }
+
+      container.className = 'visible';
+      container.innerHTML = html;
+    }
+
+    function escHtml(str) {
+      return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    function renderMarkdown(text) {
+      return escHtml(text)
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/`(.+?)`/g, '<code style="background:#0f1117;padding:1px 5px;border-radius:4px;font-family:monospace;font-size:0.85em;color:#a78bfa">$1</code>');
+    }
+
+    document.getElementById('query').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) search();
+    });
+  </script>
+</body>
+</html>

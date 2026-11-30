@@ -3,7 +3,8 @@ import { Document } from "@langchain/core/documents";
 import fs from 'fs'
 import {z} from 'zod';
 import MiniSearch from 'minisearch';
-import type { RepoConfig } from './fileUtils.js';
+import { vectorSearch} from './fileUtils.js'
+import type { RepoConfig, } from './fileUtils.js';
 export const QueryAnalysis = z.object({
     type: z.enum(["feature_explanation", "bug_localization"]), 
     searchTerms: z.array(z.string()), 
@@ -20,9 +21,10 @@ const SynthesisResult = z.object({
     })),
     answer: z.string()
   })
+  
 type SynthesisResult = z.infer<typeof SynthesisResult> 
 export type QueryAnalysis = z.infer<typeof QueryAnalysis> 
-const client = new ChatAnthropic({ model: "claude-sonnet-5-5", temperature: 0, clientOptions: {
+const client = new ChatAnthropic({ model: "claude-sonnet-4-6", clientOptions: {
     defaultHeaders: { "anthropic-beta": "prompt-caching-2024-07-31" }
   } });
 
@@ -33,13 +35,19 @@ const WhitelistSchema = z.object({
 })
 
 export async function generateWhitelist(filePaths: string[]): Promise<RepoConfig> {
-  const listing = filePaths.join('\n')
+  // Send unique extensions + a sample of paths to stay under request size limits
+  const uniqueExts = [...new Set(filePaths.map(p => {
+    const dot = p.lastIndexOf('.')
+    return dot > 0 ? p.slice(dot) : ''
+  }).filter(Boolean))]
+  const sample = filePaths.filter((_, i) => i % Math.ceil(filePaths.length / 300) === 0).slice(0, 300)
+  const listing = `Extensions found:\n${uniqueExts.join('\n')}\n\nSample paths:\n${sample.join('\n')}`
   const response = await client.withStructuredOutput(WhitelistSchema).invoke([
     {
       role: 'system',
       content: [{
         type: 'text',
-        text: 'Given a list of file paths from a repository, return the file extensions and extensionless filenames worth indexing for code search. Include files with logic, config, or docs. Exclude build artifacts, generated files, and binary assets.',
+        text: 'Given a sample of file paths from a repository, return the file extensions and extensionless filenames worth indexing for code search. Include files with logic, config, or docs. Exclude build artifacts, generated files, and binary assets.',
         cache_control: { type: 'ephemeral' }
       }] as any
     },
@@ -89,6 +97,10 @@ export function buildKeywordIndex(chunks: Document[], indexPath: string) {
 
 // Part of BM25 implementation 
 export function keywordSearch(queries: QueryAnalysis, indexPath: string, topK: number = 5): Document[] {
+    if (!fs.existsSync(indexPath)) {
+      console.warn(`[WARN] Keyword index not found at ${indexPath}, skipping keyword search`)
+      return []
+    }
     const index = MiniSearch.loadJSON(fs.readFileSync(indexPath, 'utf-8'), {
       fields: ['content'],
       storeFields: ['content', 'source', 'extension']
@@ -155,3 +167,12 @@ export function evaluate2(docs: Document[], threshold = 0.015): { approved: bool
   );
   return response
   }
+
+  export async function search(analysis: QueryAnalysis, collectionName: string, indexPath: string): Promise<Document[]> {
+    const [vectorDocs, keywordDocs] = await Promise.all([
+      vectorSearch(analysis, collectionName),
+      keywordSearch(analysis, indexPath)  
+    ])
+    return rrf(vectorDocs, keywordDocs)
+  }
+ 
