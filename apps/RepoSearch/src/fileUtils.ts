@@ -47,10 +47,49 @@ export function convertDocs(files : RepoFile[]) : Document[] {
    }
    return allDocs;
 }
-export async function chunkDocs(docs: Document[], language: string) : Promise<Document[]> {
-  const spliter =  RecursiveCharacterTextSplitter.fromLanguage(language as any, { chunkSize: 1000, chunkOverlap: 200 })
-  const chunks = await spliter.splitDocuments(docs)
-  return chunks;
+const CODE_EXTS = new Set(['.ts', '.tsx', '.js', '.jsx', '.py', '.go', '.java', '.rb', '.rs', '.cs', '.cpp', '.c', '.swift', '.kt'])
+
+function splitByBoundaries(content: string): string[] {
+  // Match start of top-level function/class/const declarations
+  const pattern = /^(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+\w|^(?:export\s+)?(?:abstract\s+)?class\s+\w|^(?:export\s+)?const\s+\w+\s*=\s*(?:async\s+)?\(/gm
+  const positions: number[] = []
+  let match
+  while ((match = pattern.exec(content)) !== null) {
+    positions.push(match.index)
+  }
+  if (positions.length === 0) return [content]
+  const chunks: string[] = []
+  if (positions[0] > 100) chunks.push(content.slice(0, positions[0]).trim())
+  for (let i = 0; i < positions.length; i++) {
+    const chunk = content.slice(positions[i], positions[i + 1] ?? content.length).trim()
+    if (chunk.length > 30) chunks.push(chunk)
+  }
+  return chunks
+}
+
+export async function chunkDocs(docs: Document[]): Promise<Document[]> {
+  const fallback = new RecursiveCharacterTextSplitter({ chunkSize: 400, chunkOverlap: 50 })
+  const allChunks: Document[] = []
+  for (const doc of docs) {
+    const ext = String(doc.metadata.extension ?? '')
+    if (CODE_EXTS.has(ext)) {
+      const fnChunks = splitByBoundaries(doc.pageContent)
+      for (const fnChunk of fnChunks) {
+        const parentContent = fnChunk.slice(0, 2000)
+        // split large functions further for retrieval precision
+        const subChunks = fnChunk.length > 800
+          ? await fallback.splitText(fnChunk)
+          : [fnChunk]
+        for (const sub of subChunks) {
+          allChunks.push(new Document({ pageContent: sub, metadata: { ...doc.metadata, parentContent } }))
+        }
+      }
+    } else {
+      const chunks = await fallback.splitDocuments([doc])
+      allChunks.push(...chunks)
+    }
+  }
+  return allChunks
 }
 
 
@@ -90,6 +129,7 @@ export async function storeChunks(chunks: Document[], embeddings: number[][], co
         metadatas: chunks.slice(i, i + batchSize).map(c => ({
           source: String(c.metadata.source ?? ""),
           extension: String(c.metadata.extension ?? ""),
+          parentContent: String(c.metadata.parentContent ?? "").slice(0, 1500),
         }))
       });
       console.log(`[INFO] Stored ${Math.min(i + batchSize, chunks.length)}/${chunks.length} chunks in "${collectionName}"`);
@@ -109,8 +149,10 @@ export async function embedQuery(query: string): Promise<number[]> {
 export async function vectorSearch(queries: QueryAnalysis, collectionName: string, topK: number = 5): Promise<Document[]> {
   const collection = await getOrCreateCollection(collectionName);
   const allDocs: Document[] = [];
+  // Include HyDE hypothetical code as 4th search query
+  const searchQueries = [...queries.queryVariants, queries.hypotheticalCode].filter(Boolean)
 
-  for (const query of queries.queryVariants) {
+  for (const query of searchQueries) {
     const result = await collection.query({
       queryEmbeddings: [await embedQuery(query)],
       nResults: topK

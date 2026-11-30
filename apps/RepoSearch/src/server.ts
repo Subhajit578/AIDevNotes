@@ -60,8 +60,8 @@ async function ensureIndexed(dir: string) {
   const config = await loadOrGenerateConfig(dir);
   const results: RepoFile[] = getFiles(dir, config);
   const docs = convertDocs(results);
-  const chunks: Document[] = await chunkDocs(docs, 'js');
-  const embeddings: number[][] = await embedChunks(chunks, 32);
+  const chunks: Document[] = await chunkDocs(docs);
+  const embeddings: number[][] = await embedChunks(chunks, 512);
   await storeChunks(chunks, embeddings, collectionName);
   buildKeywordIndex(chunks, indexPath);
   console.log(`[INFO] Keyword index saved to ${indexPath}`);

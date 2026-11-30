@@ -6,13 +6,17 @@ import MiniSearch from 'minisearch';
 import { vectorSearch} from './fileUtils.js'
 import type { RepoConfig, } from './fileUtils.js';
 export const QueryAnalysis = z.object({
-    type: z.enum(["feature_explanation", "bug_localization"]), 
-    searchTerms: z.array(z.string()), 
-    queryVariants: z.array(z.string()).length(3)
+    type: z.enum(["feature_explanation", "bug_localization"]),
+    searchTerms: z.array(z.string()),
+    queryVariants: z.array(z.string()).length(3),
+    hypotheticalCode: z.string()
 })
 const EvalResult = z.object({
-    scores:z.array(z.number()), 
+    scores:z.array(z.number()),
     approved:z.boolean()
+})
+const RerankResult = z.object({
+    rankings: z.array(z.object({ index: z.number(), score: z.number() }))
 })
 const SynthesisResult = z.object({
     files: z.array(z.object({
@@ -67,8 +71,9 @@ export async function analyzeQuery(query: string) : Promise<QueryAnalysis> {
 1. The query type: feature_explanation or bug_localization
 2. Three search variants optimized for code retrieval
 3. Any exact identifiers, function names, or class names mentioned
-`, 
-                    cache_control: {type:"ephemeral"} 
+4. A short hypothetical TypeScript/JavaScript code snippet (5-15 lines) that would directly answer the query. Write actual code with realistic function names and logic — this is embedded for vector search, not shown to users.
+`,
+                    cache_control: {type:"ephemeral"}
                 } as any
             ]
         }, {
@@ -82,14 +87,15 @@ export async function analyzeQuery(query: string) : Promise<QueryAnalysis> {
 //Part of BM25 implementation 
 export function buildKeywordIndex(chunks: Document[], indexPath: string) {
   const index = new MiniSearch({
-    fields: ['content'],           // fields to search
-    storeFields: ['content', 'source', 'extension']  // fields to return
+    fields: ['content'],
+    storeFields: ['content', 'source', 'extension', 'parentContent']
   })
   index.addAll(chunks.map((c, i) => ({
     id: i,
     content: c.pageContent,
     source: String(c.metadata.source ?? ""),
-    extension: String(c.metadata.extension ?? "")
+    extension: String(c.metadata.extension ?? ""),
+    parentContent: String(c.metadata.parentContent ?? "").slice(0, 1500)
   })))
   fs.writeFileSync(indexPath, JSON.stringify(index.toJSON()))
 }
@@ -103,14 +109,14 @@ export function keywordSearch(queries: QueryAnalysis, indexPath: string, topK: n
     }
     const index = MiniSearch.loadJSON(fs.readFileSync(indexPath, 'utf-8'), {
       fields: ['content'],
-      storeFields: ['content', 'source', 'extension']
+      storeFields: ['content', 'source', 'extension', 'parentContent']
     })
     const allDocs: Document[] = []
     for (const query of queries.queryVariants) {
     const results = index.search(query).slice(0, topK)
       allDocs.push(...results.map(r => new Document({
         pageContent: r.content,
-        metadata: { source: r.source, extension: r.extension, score: r.score }
+        metadata: { source: r.source, extension: r.extension, score: r.score, parentContent: r.parentContent ?? "" }
       })))
     }
     return allDocs
@@ -153,10 +159,31 @@ export function evaluate2(docs: Document[], threshold = 0.015): { approved: bool
     return { approved: topScore >= threshold, topDocs }
   }
 
+export async function rerank(query: string, docs: Document[], topN = 10): Promise<Document[]> {
+  if (docs.length === 0) return docs
+  const candidates = docs.slice(0, 20)
+  const context = candidates.map((d, i) =>
+    `[${i}] ${d.pageContent.slice(0, 300)}`
+  ).join('\n\n')
+  const response = await client.withStructuredOutput(RerankResult).invoke([
+    {
+      role: 'system',
+      content: [{ type: 'text', text: 'Score each code chunk 0-10 for relevance to the query. 10 = directly answers the query, 0 = completely irrelevant.', cache_control: { type: 'ephemeral' } }] as any
+    },
+    { role: 'user', content: `Query: ${query}\n\nChunks:\n${context}` }
+  ])
+  return response.rankings
+    .filter(r => r.index >= 0 && r.index < candidates.length)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, topN)
+    .map(r => candidates[r.index])
+}
+
   export async function synthesize(docs: Document[], query:string) :  Promise<SynthesisResult>{
     const context = docs.reduce((acc, doc) => {
         const file = doc.metadata.source
-        acc[file] = (acc[file] ?? "") + "\n" + doc.pageContent
+        const content = String(doc.metadata.parentContent || doc.pageContent)
+        acc[file] = (acc[file] ?? "") + "\n" + content
         return acc
     }, {} as Record<string, string>)
     const contextString = Object.entries(context)
@@ -171,8 +198,9 @@ export function evaluate2(docs: Document[], threshold = 0.015): { approved: bool
   export async function search(analysis: QueryAnalysis, collectionName: string, indexPath: string): Promise<Document[]> {
     const [vectorDocs, keywordDocs] = await Promise.all([
       vectorSearch(analysis, collectionName),
-      keywordSearch(analysis, indexPath)  
+      keywordSearch(analysis, indexPath)
     ])
-    return rrf(vectorDocs, keywordDocs)
+    const merged = rrf(vectorDocs, keywordDocs)
+    return rerank(analysis.queryVariants[0], merged)
   }
  
